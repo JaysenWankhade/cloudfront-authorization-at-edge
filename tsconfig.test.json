@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "dist/test-build",
+    "rootDir": "."
+  },
+  "include": ["test", "src/lambda-edge/shared/error-page/html.d.ts"]
+}

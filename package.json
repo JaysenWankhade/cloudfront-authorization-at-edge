@@ -4,10 +4,11 @@
   "description": "Protect downloads of your content hosted on CloudFront with Cognito authentication using Lambda@Edge",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Sorry, there aren't any tests\"; exit 1",
+    "test": "tsc -p tsconfig.test.json && node --test \"dist/test-build/test/**/*.test.js\" \"test/**/*.test.mjs\"",
     "webpack": "webpack --progress",
     "analyze": "webpack --profile --json > stats.json && webpack-bundle-analyzer ./stats.json",
     "build": "npm run remove-webpack-output && npm run webpack",
+    "build:manage-access": "webpack --config webpack.scripts.config.js",
     "remove-webpack-output": "find src -type f \\( -name 'bundle.js' -o -name '*.bundle.js' \\) -exec rm {} +"
   },
   "keywords": [],

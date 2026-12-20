@@ -3,11 +3,29 @@
 
 import { stringify as stringifyQueryString } from "querystring";
 import { createHash } from "crypto";
-import { CloudFrontRequestHandler } from "aws-lambda";
+import { CloudFrontRequest, CloudFrontRequestHandler } from "aws-lambda";
 import * as common from "../shared/shared";
+import {
+  authorize,
+  CompiledPolicy,
+  Decision,
+  IdTokenClaims,
+} from "../shared/authorization";
+import {
+  createS3PolicyStore,
+  PolicyStore,
+} from "../shared/authorization-policy-store";
 
 const CONFIG = common.getConfigWithJwtVerifier();
 CONFIG.logger.debug("Configuration loaded:", CONFIG);
+
+// The authorization policy (optional): which signed-in user may open which site. It is kept in memory and
+// refreshed in the background (see authorization-policy-store.ts). Loading starts right away, during the cold
+// start, so the first request waits as little as possible.
+const POLICY_STORE = CONFIG.authorizationPolicy
+  ? createS3PolicyStore(CONFIG.authorizationPolicy, CONFIG.logger)
+  : undefined;
+POLICY_STORE?.prefetch();
 
 export const handler: CloudFrontRequestHandler = async (event) => {
   CONFIG.logger.debug("Event:", event);
@@ -18,6 +36,7 @@ export const handler: CloudFrontRequestHandler = async (event) => {
   }`;
   let refreshToken: string | undefined = "";
   let cookies: ReturnType<typeof common["extractAndParseCookies"]> = {};
+  let idTokenClaims: IdTokenClaims;
   try {
     cookies = common.extractAndParseCookies(
       request.headers,
@@ -35,10 +54,7 @@ export const handler: CloudFrontRequestHandler = async (event) => {
     // Verify the ID-token (JWT), this throws an error if the JWT is not valid
     const payload = await CONFIG.jwtVerifier.verify(cookies.idToken);
     CONFIG.logger.debug("JWT payload:", payload);
-
-    // Return the request unaltered to allow access to the resource:
-    CONFIG.logger.debug("Access allowed:", request);
-    return request;
+    idTokenClaims = payload;
   } catch (err) {
     CONFIG.logger.info("Access denied:", err);
 
@@ -63,7 +79,166 @@ export const handler: CloudFrontRequestHandler = async (event) => {
     CONFIG.logger.debug("Redirecting user to Cognito Hosted UI to sign-in");
     return redirectToCognitoHostedUI({ domainName, requestedUri });
   }
+
+  // The user is signed in. Without an authorization policy, that's all it takes.
+  // (This is outside the try block above on purpose: a problem with the policy must not send the user to sign in.)
+  if (!POLICY_STORE) {
+    CONFIG.logger.debug("Access allowed:", request);
+    return request;
+  }
+  return applyAuthorizationPolicy({
+    policyStore: POLICY_STORE,
+    request,
+    idTokenClaims,
+    domainName,
+    requestedUri,
+  });
 };
+
+async function applyAuthorizationPolicy({
+  policyStore,
+  request,
+  idTokenClaims,
+  domainName,
+  requestedUri,
+}: {
+  policyStore: PolicyStore;
+  request: CloudFrontRequest;
+  idTokenClaims: IdTokenClaims;
+  domainName: string;
+  requestedUri: string;
+}) {
+  let policy: CompiledPolicy;
+  try {
+    policy = await policyStore.get();
+  } catch (err) {
+    // No valid policy has been loaded yet (and the last attempt failed): fail closed
+    CONFIG.logger.error("Access denied, no authorization policy:", err);
+    return errorPageResponse({
+      status: "503",
+      statusDescription: "Service Unavailable",
+      title: "Temporarily Unavailable",
+      message:
+        "The access rules for this site could not be loaded. Please try again in a moment.",
+      linkUri: `https://${domainName}${requestedUri}`,
+      linkText: "Try again",
+    });
+  }
+
+  const decision = authorize(policy, request.uri, idTokenClaims);
+  if (decision.allowed) {
+    CONFIG.logger.debug("Access allowed by the authorization policy:", decision);
+    return request;
+  }
+  CONFIG.logger.info("Access denied by the authorization policy:", {
+    ...decision,
+    uri: request.uri,
+    sub: idTokenClaims.sub,
+  });
+  return accessDeniedResponse({ decision, policy, domainName });
+}
+
+function accessDeniedResponse({
+  decision,
+  policy,
+  domainName,
+}: {
+  decision: Decision;
+  policy: CompiledPolicy;
+  domainName: string;
+}) {
+  const kind =
+    decision.reason === "deprecated"
+      ? "deprecated"
+      : decision.reason === "bad-request"
+      ? "badRequest"
+      : "forbidden";
+
+  // The policy can name its own error pages, which the authorization policy keeps open to every signed-in user
+  const errorPage =
+    kind === "badRequest" ? undefined : policy.errorPages[kind];
+  if (errorPage) {
+    const response = {
+      status: "302",
+      statusDescription: "Found",
+      headers: {
+        ...CONFIG.cloudFrontHeaders,
+        location: [{ key: "location", value: `https://${domainName}${errorPage}` }],
+        "cache-control": [{ key: "Cache-Control", value: "no-store" }],
+      },
+    };
+    CONFIG.logger.debug("Returning response:\n", JSON.stringify(response));
+    return response;
+  }
+
+  const homeUri = `https://${domainName}/`;
+  switch (kind) {
+    case "deprecated":
+      return errorPageResponse({
+        status: "410",
+        statusDescription: "Gone",
+        title: "No Longer Available",
+        message: "This site is no longer available.",
+        linkUri: homeUri,
+        linkText: "Go to the home page",
+      });
+    case "badRequest":
+      return errorPageResponse({
+        status: "400",
+        statusDescription: "Bad Request",
+        title: "Bad Request",
+        message: "The address you requested is not valid.",
+        linkUri: homeUri,
+        linkText: "Go to the home page",
+      });
+    default:
+      return errorPageResponse({
+        status: "403",
+        statusDescription: "Forbidden",
+        title: "Not Authorized",
+        message:
+          "You are not authorized for this site. Please contact the admin.",
+        expandText: "Click for details",
+        details: decision.site ? `Site: ${decision.site}` : undefined,
+        linkUri: `https://${domainName}${CONFIG.signOutUrl}`,
+        linkText: "Sign in as someone else",
+      });
+  }
+}
+
+function errorPageResponse({
+  status,
+  statusDescription,
+  ...page
+}: {
+  status: string;
+  statusDescription: string;
+  title: string;
+  message: string;
+  expandText?: string;
+  details?: string;
+  linkUri: string;
+  linkText: string;
+}) {
+  const response = {
+    body: common.createErrorHtml(page),
+    status,
+    statusDescription,
+    headers: {
+      ...CONFIG.cloudFrontHeaders,
+      "content-type": [
+        {
+          key: "Content-Type",
+          value: "text/html; charset=UTF-8",
+        },
+      ],
+      // An error now may be resolved later (by a policy change): browsers must not keep it
+      "cache-control": [{ key: "Cache-Control", value: "no-store" }],
+    },
+  };
+  CONFIG.logger.debug("Returning response:\n", JSON.stringify(response));
+  return response;
+}
 
 function redirectToCognitoHostedUI({
   domainName,

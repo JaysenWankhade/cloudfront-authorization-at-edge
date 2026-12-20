@@ -1,0 +1,72 @@
+{
+  "distribution_id": "E1EXAMPLE",
+  "account_id": "111111111111",
+  "handlers": {
+    "check_auth": {
+      "function_name": "my-sites-CheckAuthHandler-ABC",
+      "version": "2",
+      "version_arn": "arn:aws:lambda:us-east-1:111111111111:function:my-sites-CheckAuthHandler-ABC:2",
+      "path_patterns": [],
+      "code_sha256": "",
+      "role": "arn:aws:iam::111111111111:role/my-sites-LambdaEdgeExecutionRole-ABC",
+      "handler": "bundle.handler",
+      "runtime": "nodejs14.x"
+    },
+    "parse_auth": {
+      "function_name": "my-sites-ParseAuthHandler-ABC",
+      "version": "2",
+      "version_arn": "arn:aws:lambda:us-east-1:111111111111:function:my-sites-ParseAuthHandler-ABC:2",
+      "path_patterns": [
+        "/parseauth"
+      ],
+      "code_sha256": "",
+      "role": "arn:aws:iam::111111111111:role/my-sites-LambdaEdgeExecutionRole-ABC",
+      "handler": "bundle.handler",
+      "runtime": "nodejs14.x"
+    },
+    "refresh_auth": {
+      "function_name": "my-sites-RefreshAuthHandler-ABC",
+      "version": "2",
+      "version_arn": "arn:aws:lambda:us-east-1:111111111111:function:my-sites-RefreshAuthHandler-ABC:2",
+      "path_patterns": [
+        "/refreshauth"
+      ],
+      "code_sha256": "",
+      "role": "arn:aws:iam::111111111111:role/my-sites-LambdaEdgeExecutionRole-ABC",
+      "handler": "bundle.handler",
+      "runtime": "nodejs14.x"
+    },
+    "sign_out": {
+      "function_name": "my-sites-SignOutHandler-ABC",
+      "version": "2",
+      "version_arn": "arn:aws:lambda:us-east-1:111111111111:function:my-sites-SignOutHandler-ABC:2",
+      "path_patterns": [
+        "/signout"
+      ],
+      "code_sha256": "",
+      "role": "arn:aws:iam::111111111111:role/my-sites-LambdaEdgeExecutionRole-ABC",
+      "handler": "bundle.handler",
+      "runtime": "nodejs14.x"
+    },
+    "http_headers": {
+      "function_name": "my-sites-HttpHeadersHandler-ABC",
+      "version": "2",
+      "version_arn": "arn:aws:lambda:us-east-1:111111111111:function:my-sites-HttpHeadersHandler-ABC:2",
+      "path_patterns": [],
+      "code_sha256": "",
+      "role": "arn:aws:iam::111111111111:role/my-sites-LambdaEdgeExecutionRole-ABC",
+      "handler": "bundle.handler",
+      "runtime": "nodejs14.x"
+    },
+    "trailing_slash": {
+      "function_name": "my-sites-TrailingSlashHandler-ABC",
+      "version": "2",
+      "version_arn": "arn:aws:lambda:us-east-1:111111111111:function:my-sites-TrailingSlashHandler-ABC:2",
+      "path_patterns": [],
+      "code_sha256": "",
+      "role": "arn:aws:iam::111111111111:role/my-sites-LambdaEdgeExecutionRole-ABC",
+      "handler": "bundle.handler",
+      "runtime": "nodejs14.x"
+    }
+  }
+}

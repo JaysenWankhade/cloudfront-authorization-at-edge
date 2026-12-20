@@ -11,6 +11,8 @@ import { Agent, RequestOptions } from "https";
 import html from "./error-page/template.html";
 import { CognitoJwtVerifier } from "aws-jwt-verify";
 import { Jwks } from "aws-jwt-verify/jwk";
+import type { AuthorizationPolicyConfig } from "./authorization-policy-store";
+import { withCookieDomain } from "./cookie-domain";
 export {
   CognitoJwtInvalidGroupError,
   JwtExpiredError,
@@ -91,10 +93,23 @@ interface ConfigFromDiskComplete extends ConfigFromDiskWithHeaders {
   cookieCompatibility: "amplify" | "elasticsearch";
   additionalCookies: { [name: string]: string };
   requiredGroup: string;
+  /** Where check-auth loads the authorization policy from. Absent: every signed-in user may access everything. */
+  authorizationPolicy?: AuthorizationPolicyConfig | null;
   secretAllowedCharacters?: string;
   pkceLength?: number;
   nonceLength?: number;
   nonceMaxAge?: number;
+  /**
+   * Set the domain of the cookies with JWTs to the host name of the request, as versions before 2.1.0 did.
+   * Needed when upgrading a deployment of such a version: browsers see a cookie with and one without a domain as two
+   * cookies, and would keep sending the old one. Cookie settings that include a domain of their own are left as is.
+   */
+  cookieDomainFromHost?: boolean;
+  /**
+   * Don't keep the access token in a cookie, to make the Cookie header smaller. This solution only uses the ID token.
+   * Leave this off if something else reads that cookie, such as AWS Amplify in an SPA.
+   */
+  dropAccessTokenCookie?: boolean;
 }
 
 function isConfigWithHeaders(config: any): config is ConfigFromDiskComplete {
@@ -282,11 +297,13 @@ export function asCloudFrontHeaders(headers: HttpHeaders): CloudFrontHeaders {
   );
 }
 
+const AMPLIFY_COOKIE_PREFIX = "CognitoIdentityServiceProvider.";
+
 export function getAmplifyCookieNames(
   clientId: string,
   cookiesOrUserName: Cookies | string
 ) {
-  const keyPrefix = `CognitoIdentityServiceProvider.${clientId}`;
+  const keyPrefix = `${AMPLIFY_COOKIE_PREFIX}${clientId}`;
   const lastUserKey = `${keyPrefix}.LastAuthUser`;
   let tokenUserName: string;
   if (typeof cookiesOrUserName === "string") {
@@ -347,6 +364,11 @@ export function extractAndParseCookies(
 interface GenerateCookieHeadersParam {
   clientId: string;
   oauthScopes: string[];
+  domainName: string;
+  cookieDomainFromHost?: boolean;
+  dropAccessTokenCookie?: boolean;
+  /** The headers of the viewer request, to find cookies that earlier sign-ins left behind */
+  requestHeaders: CloudFrontHeaders;
   cookieSettings: CookieSettings;
   cookieCompatibility: "amplify" | "elasticsearch";
   additionalCookies: { [name: string]: string };
@@ -379,6 +401,13 @@ function _generateCookieHeaders(
     scenario: "SIGN_IN" | "SIGN_OUT" | "REFRESH" | "REFRESH_FAILED";
   }
 ) {
+  if (param.cookieDomainFromHost) {
+    param = {
+      ...param,
+      cookieSettings: withCookieDomain(param.cookieSettings, param.domainName),
+    };
+  }
+
   /**
    * Generate cookie headers to set, or clear, cookies with JWTs.
    *
@@ -506,6 +535,13 @@ function _generateCookieHeaders(
     ] = `failed; ${param.cookieSettings.nonce}`;
   }
 
+  // Expiring the access token cookie, instead of just not setting it, also removes one that was set earlier
+  if (param.dropAccessTokenCookie) {
+    cookiesToSetOrExpire[cookieNames.accessTokenKey] = addExpiry(
+      param.cookieSettings.accessToken
+    );
+  }
+
   // Always expire nonce, nonceHmac and pkce
   [
     "spa-auth-edge-nonce",
@@ -516,10 +552,85 @@ function _generateCookieHeaders(
   });
 
   // Return cookie object in format of CloudFront headers
-  return Object.entries({
-    ...param.additionalCookies,
-    ...cookiesToSetOrExpire,
-  }).map(([k, v]) => ({ key: "set-cookie", value: `${k}=${v}` }));
+  return [
+    ...generateStaleCookieHeaders(param, tokenUserName),
+    ...asSetCookieHeaders({
+      ...param.additionalCookies,
+      ...cookiesToSetOrExpire,
+    }),
+  ];
+}
+
+/**
+ * Expire the Amplify-compatible cookies of earlier sign-ins: those of other users and of other User Pool Clients.
+ * Nothing uses these anymore, but browsers keep sending them, and each sign-in as someone else adds more.
+ *
+ * Browsers only remove a cookie if it was set with the same path and domain. The request doesn't include these, so this
+ * goes by the current cookie settings. Cookies that were set with another path or domain stay.
+ */
+function generateStaleCookieHeaders(
+  param: GenerateCookieHeadersParam,
+  tokenUserName: string
+) {
+  if (param.cookieCompatibility !== "amplify") {
+    return [];
+  }
+  const clientPrefix = `${AMPLIFY_COOKIE_PREFIX}${param.clientId}.`;
+  const { lastUserKey } = getAmplifyCookieNames(param.clientId, tokenUserName);
+  const staleCookies: Cookies = {};
+  for (const name of Object.keys(
+    extractCookiesFromHeaders(param.requestHeaders)
+  )) {
+    if (!name.startsWith(AMPLIFY_COOKIE_PREFIX)) continue;
+
+    // Keep all cookies of the current user, also those that only Amplify knows (it URL-encodes the names of its cookies)
+    const decodedName = decodeCookieName(name);
+    if (
+      decodedName === lastUserKey ||
+      decodedName.startsWith(`${clientPrefix}${tokenUserName}.`)
+    ) {
+      continue;
+    }
+
+    const cookieSetting = name.endsWith(".refreshToken")
+      ? param.cookieSettings.refreshToken
+      : name.endsWith(".accessToken") || name.endsWith(".tokenScopesString")
+      ? param.cookieSettings.accessToken
+      : param.cookieSettings.idToken;
+
+    // If cookies are shared with other hosts, those of another client may well be in use there
+    if (
+      !name.startsWith(clientPrefix) &&
+      isSharedWithOtherHosts(cookieSetting, param.domainName)
+    ) {
+      continue;
+    }
+    staleCookies[name] = addExpiry(cookieSetting);
+  }
+  return asSetCookieHeaders(staleCookies);
+}
+
+function decodeCookieName(name: string) {
+  try {
+    return decodeURIComponent(name);
+  } catch {
+    return name;
+  }
+}
+
+/** Whether the cookie settings have a domain other than the current host */
+function isSharedWithOtherHosts(cookieSettings: string, host: string) {
+  const domain = /;\s*domain\s*=\s*\.?([^;\s]+)/i.exec(
+    `;${cookieSettings}`
+  )?.[1];
+  return !!domain && domain.toLowerCase() !== host.toLowerCase();
+}
+
+function asSetCookieHeaders(cookies: Cookies) {
+  return Object.entries(cookies).map(([k, v]) => ({
+    key: "set-cookie",
+    value: `${k}=${v}`,
+  }));
 }
 
 /**
@@ -544,6 +655,10 @@ function decodeToken(jwt: string) {
 
 const AGENT = new Agent({ keepAlive: true });
 
+// AWS WAF's managed rules flag requests without a User-Agent (NoUserAgent_HEADER), and Node.js doesn't add one itself.
+// The version is fixed on purpose: WAF rules and log queries may match on this value.
+const USER_AGENT = "cloudfront-authorization-at-edge/2.0.17";
+
 class NonRetryableFetchError extends Error {}
 
 export async function httpPostToCognitoWithRetry(
@@ -552,6 +667,12 @@ export async function httpPostToCognitoWithRetry(
   options: RequestOptions,
   logger: Logger
 ) {
+  const headers = { ...options.headers };
+  if (
+    !Object.keys(headers).some((name) => name.toLowerCase() === "user-agent")
+  ) {
+    headers["User-Agent"] = USER_AGENT;
+  }
   let attempts = 0;
   while (true) {
     ++attempts;
@@ -559,6 +680,7 @@ export async function httpPostToCognitoWithRetry(
       return await fetch(url, data, {
         agent: AGENT,
         ...options,
+        headers,
         method: "POST",
       }).then((res) => {
         const responseData = res.data.toString();

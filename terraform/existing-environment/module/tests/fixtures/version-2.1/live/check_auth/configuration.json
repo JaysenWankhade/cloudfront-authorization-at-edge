@@ -1,0 +1,34 @@
+{
+  "userPoolArn": "arn:aws:cognito-idp:ap-south-1:111111111111:userpool/ap-south-1_Example",
+  "clientId": "example-client",
+  "clientSecret": "example-secret",
+  "oauthScopes": [
+    "openid",
+    "email",
+    "aws.cognito.signin.user.admin"
+  ],
+  "cognitoAuthDomain": "example.auth.ap-south-1.amazoncognito.com",
+  "redirectPathSignIn": "/parseauth",
+  "redirectPathSignOut": "/",
+  "redirectPathAuthRefresh": "/refreshauth",
+  "cookieSettings": {
+    "idToken": null,
+    "accessToken": null,
+    "refreshToken": null,
+    "nonce": null
+  },
+  "mode": "staticSiteMode",
+  "httpHeaders": {
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer"
+  },
+  "logLevel": "none",
+  "nonceSigningSecret": "example-nonce-secret",
+  "cookieCompatibility": "amplify",
+  "additionalCookies": {},
+  "requiredGroup": "",
+  "signOutUrl": "/signout",
+  "jwks": {
+    "keys": []
+  }
+}

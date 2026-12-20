@@ -144,3 +144,13 @@ CD.sh
 PUB.sh
 CREATE.sh
 tsconfig.tsbuildinfo
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+terraform.tfvars
+# Deployment packages built by Terraform (they contain secrets: configuration.json)
+.build/

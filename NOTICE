@@ -1,0 +1,34 @@
+CloudFront authorization@edge (independent fork)
+
+This is a modified version of cloudfront-authorization-at-edge:
+https://github.com/aws-samples/cloudfront-authorization-at-edge
+
+Original work
+  Copyright 2019 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+  License: MIT-0 (MIT No Attribution)
+
+Modifications
+  Copyright 2026 the contributors to this fork.
+  License: MIT-0 (MIT No Attribution)
+
+What was modified in this fork
+  - terraform/: a Terraform module. Files with an Amazon copyright header are
+    based on template.yaml and other sources of the original work.
+  - terraform/existing-environment/: updates a running environment in place.
+  - terraform/scripts/: scripts to manage and validate the authorization policy.
+  - src/lambda-edge/: the authorization policy, and changes to the handlers and
+    shared code that go with it.
+  - test/: tests.
+  - template.yaml, README.md, CONTRIBUTING.md, package.json, .gitignore and
+    webpack.scripts.config.js: changes that go with the above.
+
+See LICENSE for the terms of both, including the disclaimer of warranty and
+liability.
+
+This fork is not affiliated with, endorsed by or supported by Amazon Web
+Services. Amazon Web Services, AWS, CloudFront, Cognito and Lambda are
+trademarks of Amazon.com, Inc. or its affiliates. They are used here only to
+describe what the software works with.
+
+Third-party packages that this project depends on are not covered by this
+notice. They have licenses of their own.

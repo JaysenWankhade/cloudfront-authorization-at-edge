@@ -1,5 +1,11 @@
 ## CloudFront authorization@edge
 
+> **This is an independent fork** of [aws-samples/cloudfront-authorization-at-edge](https://github.com/aws-samples/cloudfront-authorization-at-edge), which Amazon Web Services created. It isn't an AWS project, and AWS doesn't endorse or support it.
+>
+> This fork adds a [Terraform module](./terraform/README.md), an [authorization policy](./terraform/README.md#authorization-policy) that decides who may open which site, and a way to [update an existing environment in place](./terraform/existing-environment/README.md).
+>
+> You may use, change, distribute and sell it for free. It comes without any warranty, and the authors aren't liable for what happens when you use it. See [License](#license).
+
 This repo accompanies the [blog post](https://aws.amazon.com/blogs/networking-and-content-delivery/authorizationedge-using-cookies-protect-your-amazon-cloudfront-content-from-being-downloaded-by-unauthenticated-users/).
 
 In that blog post a solution is explained, that puts **Cognito** authentication in front of (S3) downloads from **CloudFront**, using **Lambda@Edge**. **JWTs** are transferred using **cookies** to make authorization transparent to clients.
@@ -16,7 +22,7 @@ The purpose of this sample code is to demonstrate how Lambda@Edge can be used to
 
 ### How to deploy
 
-The solution can be deployed to your AWS account with a few clicks, from the [Serverless Application Repository](https://console.aws.amazon.com/lambda/home#/create/app?applicationId=arn:aws:serverlessrepo:us-east-1:520945424137:applications/cloudfront-authorization-at-edge).
+The solution can be deployed to your AWS account with a few clicks, from the [Serverless Application Repository](https://console.aws.amazon.com/lambda/home#/create/app?applicationId=arn:aws:serverlessrepo:us-east-1:520945424137:applications/cloudfront-authorization-at-edge). That is the original version by AWS, without the additions of this fork.
 
 More deployment options below: [Deploying the solution](#deploying-the-solution)
 
@@ -58,6 +64,7 @@ Other files and directories:
 
 - [./example-serverless-app-reuse](./example-serverless-app-reuse): Contains example SAM templates and CDK code that shows how to reuse this application your own SAM or CDK templates.
 - [./template.yaml](./template.yaml): The SAM template that comprises the solution
+- [./terraform](./terraform): Terraform module that deploys the same solution, with examples
 - [./webpack.config.js](./webpack.config.js): Webpack config for the Lambda@Edge functions
 - [./tsconfig.json](./tsconfig.json): TypeScript configuration for this project
 
@@ -93,6 +100,16 @@ NOTE: Run the deployment commands below in a Unix-like shell such as sh, bash, z
 6. Run SAM deploy: `sam deploy --s3-bucket <Your SAM bucket> --stack-name <Your Stack Name> --capabilities CAPABILITY_IAM --parameter-overrides EmailAddress=<your email>`
 
 Providing an email address (as above in step 6) is optional. If you provide it, a user will be created in the Cognito User Pool that you can sign-in with.
+
+### Option 5: Deploy with Terraform
+
+A Terraform module that deploys the same solution, using the same Lambda@Edge functions, is in [./terraform](./terraform). It needs Node.js and Terraform, but no SAM CLI, deployment bucket, or Unix-like shell:
+
+1. Install dependencies and build: `npm ci && npx webpack`
+2. `cd terraform/examples/complete`, copy `terraform.tfvars.example` to `terraform.tfvars` and adjust it
+3. `terraform init && terraform apply`
+
+See [./terraform/README.md](./terraform/README.md) for the inputs, the examples (bring your own User Pool or CloudFront distribution), and how the CloudFormation custom resources map to Terraform.
 
 ### Option 4: Deploy as is, then test a custom application
 
@@ -220,6 +237,13 @@ If choosing compatibility with AWS Elasticsearch with Cognito integration:
 
 You can provide one or more additional cookies that will be set after succesfull sign-in, by setting the parameter AdditionalCookies. This may be of use to you, to dynamically provide configuration that you can read in your SPA's JavaScript.
 
+## Reducing the size of the Cookie header
+
+Large tokens, for example of users in many Cognito groups, can make the `Cookie` header too large for CloudFront, AWS WAF or your origin.
+
+- **Access token.** Set parameter `DropAccessTokenCookie` to `true` to not keep the access token in a cookie. This solution only uses the ID token. Browsers that still have the cookie lose it the next time their tokens are refreshed, or the user signs in or out. Don't use this if something else reads the access token cookie: AWS Amplify in an SPA, such as the sample React app, then considers the user signed out. The same goes for cookie compatibility with AWS Elasticsearch Service.
+- **Cookies of earlier sign-ins.** On sign-in, refresh and sign-out, the Amplify-compatible cookies (`CognitoIdentityServiceProvider.*`) of other users and of other User Pool Clients are removed. This always happens. If your cookie settings include a `Domain` that other hosts share, cookies of other clients are kept, as another site may use them. Cookies that were set with another path or domain than the current cookie settings can't be removed this way.
+
 ## Accessing Lambda@Edge function logs
 
 The easiest way to locate the right log group and the right region, is to use the CloudFront monitoring dashboard (https://console.aws.amazon.com/cloudfront/v4/home#/monitoring) and navigate to the lambda function logs in the right region, from there.
@@ -249,6 +273,10 @@ The sources that are not webpacked but rather run through `sam build` should hav
 
 For the sources that are webpacked this doesn't matter.
 
-## License Summary
+## License
 
-This sample code is made available under a modified MIT license. See the [LICENSE](./LICENSE) file.
+The original code and the changes in this fork are both available under the [MIT No Attribution license (MIT-0)](./LICENSE). You may use, copy, modify, distribute, sublicense and sell the code, also commercially, for free and without having to credit anyone.
+
+The code is provided "as is", without warranty of any kind. The authors and copyright holders aren't liable for any claim, damages or other liability. The [LICENSE](./LICENSE) file has the exact terms, and they take precedence over this summary.
+
+[NOTICE](./NOTICE) lists who made what. The npm packages and Terraform providers that this project uses have licenses of their own.

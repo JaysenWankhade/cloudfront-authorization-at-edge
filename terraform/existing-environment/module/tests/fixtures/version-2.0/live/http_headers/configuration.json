@@ -1,0 +1,7 @@
+{
+  "httpHeaders": {
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer"
+  },
+  "logLevel": "none"
+}

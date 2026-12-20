@@ -70,6 +70,8 @@ export const handler: CloudFrontRequestHandler = async (event) => {
         tokens: {
           id: cookies.idToken,
         },
+        domainName,
+        requestHeaders: request.headers,
         ...CONFIG,
       }),
       ...CONFIG.cloudFrontHeaders,

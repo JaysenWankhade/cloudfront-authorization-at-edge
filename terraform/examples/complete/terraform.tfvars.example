@@ -1,0 +1,29 @@
+# Copy this file to terraform.tfvars and adjust.
+
+region        = "eu-west-1"
+name          = "auth-at-edge"
+email_address = "you@example.com"
+
+# Static site mode is the default. It appends "index.html" to paths that end with a slash. To turn that off:
+# rewrite_path_with_trailing_slash_to_index = false
+
+# Your own static site instead of the sample. Files ending in .tftpl are Terraform templates,
+# rendered with these variables (plus sign_out_url, cognito_auth_domain, user_pool_id, client_id):
+# static_site_dir = "./site"
+# static_site_template_variables = {
+#   site_title = "Intranet"
+# }
+
+# Settings for the configuration.json of the Lambda@Edge functions that have no input of their own:
+# lambda_edge_config_overrides = {
+#   nonceLength = 32
+#   nonceMaxAge = 3600
+# }
+
+# SPA mode (the sample React app) instead of static site mode:
+# enable_spa_mode = true
+
+# Who may open which site: an authorization policy in a bucket you already have (see "Authorization policy" in
+# ../../README.md, and ../../authorization-policy.example.json). Upload the document before you apply.
+# authorization_policy_bucket = "my-existing-bucket"
+# authorization_policy_key    = "auth-at-edge/authorization-policy.json"

@@ -1,0 +1,21 @@
+<!doctype html>
+<!--
+Copyright 2021 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+SPDX-License-Identifier: MIT-0
+
+The sample page for static site mode. This file is a Terraform template: it is uploaded as index.html.
+Available variables: sign_out_url, cognito_auth_domain, user_pool_id, client_id, and the keys of the
+static_site_template_variables input. To write a literal dollar-brace sequence, double the dollar sign.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Hello world</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <h1>Hello world!</h1>
+    <p>You are signed in. Replace this sample with your own site: see static_site_dir.</p>
+    <p><a href="${sign_out_url}">Sign out</a></p>
+  </body>
+</html>

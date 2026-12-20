@@ -64,6 +64,15 @@ Parameters:
         "refreshToken": null,
         "nonce": null
       }
+  DropAccessTokenCookie:
+    Type: String
+    Description: >
+      Set to 'true' to not keep the access token in a cookie, and to remove the cookie from browsers that have it. This makes the Cookie header smaller.
+      This solution only uses the ID token. Leave this on 'false' if something else reads the access token cookie, such as AWS Amplify in your SPA, or Amazon Elasticsearch Service.
+    Default: "false"
+    AllowedValues:
+      - "true"
+      - "false"
   OAuthScopes:
     Type: CommaDelimitedList
     Description: The OAuth scopes to request the User Pool to add to the access token JWT
@@ -970,6 +979,7 @@ Resources:
               "signOutUrl": "${SignOutUrl}",
               "redirectPathAuthRefresh": "${RedirectPathAuthRefresh}",
               "cookieSettings": ${CookieSettings},
+              "dropAccessTokenCookie": ${DropAccessTokenCookie},
               "mode": "${Mode}",
               "httpHeaders": ${HttpHeaders},
               "logLevel": "${LogLevel}",
@@ -1033,6 +1043,7 @@ Resources:
               "signOutUrl": "${SignOutUrl}",
               "redirectPathAuthRefresh": "${RedirectPathAuthRefresh}",
               "cookieSettings": ${CookieSettings},
+              "dropAccessTokenCookie": ${DropAccessTokenCookie},
               "mode": "${Mode}",
               "httpHeaders": ${HttpHeaders},
               "logLevel": "${LogLevel}",
@@ -1128,6 +1139,7 @@ Resources:
               "signOutUrl": "${SignOutUrl}",
               "redirectPathAuthRefresh": "${RedirectPathAuthRefresh}",
               "cookieSettings": ${CookieSettings},
+              "dropAccessTokenCookie": ${DropAccessTokenCookie},
               "mode": "${Mode}",
               "httpHeaders": ${HttpHeaders},
               "logLevel": "${LogLevel}",
@@ -1191,6 +1203,7 @@ Resources:
               "signOutUrl": "${SignOutUrl}",
               "redirectPathAuthRefresh": "${RedirectPathAuthRefresh}",
               "cookieSettings": ${CookieSettings},
+              "dropAccessTokenCookie": ${DropAccessTokenCookie},
               "mode": "${Mode}",
               "httpHeaders": ${HttpHeaders},
               "logLevel": "${LogLevel}",

@@ -95,6 +95,8 @@ export const handler: CloudFrontRequestHandler = async (event) => {
             access: accessToken,
             refresh: refreshToken,
           },
+          domainName,
+          requestHeaders: request.headers,
           ...CONFIG,
         }),
         ...CONFIG.cloudFrontHeaders,

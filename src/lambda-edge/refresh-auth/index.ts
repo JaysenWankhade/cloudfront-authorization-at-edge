@@ -80,6 +80,8 @@ export const handler: CloudFrontRequestHandler = async (event) => {
           },
         ],
         "set-cookie": common.generateCookieHeaders.refresh({
+          domainName,
+          requestHeaders: request.headers,
           ...CONFIG,
           tokens: { id: newIdToken, access: newAccessToken },
         }),
@@ -117,6 +119,8 @@ export const handler: CloudFrontRequestHandler = async (event) => {
             tokens: {
               id: idToken,
             },
+            domainName,
+            requestHeaders: request.headers,
             ...CONFIG,
           }),
           ...CONFIG.cloudFrontHeaders,

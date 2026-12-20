@@ -1,0 +1,21 @@
+{
+  "formatVersion": 1,
+  "description": "Who may open which site. A site is a top-level folder of the bucket; inside Microsites/, every subfolder is a site of its own.",
+  "nestedSiteFolders": ["Microsites"],
+  "openSites": ["Demo_Site"],
+  "deprecatedSites": ["old-site"],
+  "groups": {
+    "Global_Access": ["*"],
+    "Microsites_Admins": ["Microsites/*"]
+  },
+  "users": {
+    "liam@example.com": ["banking"],
+    "kate@example.com": ["banking"],
+    "mary.major@example.com": ["banking", "Microsites/foo"]
+  },
+  "denyUsers": [],
+  "errorPages": {
+    "forbidden": "/error-pages/403.html",
+    "deprecated": "/error-pages/400.html"
+  }
+}

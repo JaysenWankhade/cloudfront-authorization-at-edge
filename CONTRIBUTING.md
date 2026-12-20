@@ -1,5 +1,7 @@
 # Contributing Guidelines
 
+> **Note for this fork:** these are the guidelines of the original AWS project. Please don't report problems with the additions of this fork to AWS, as AWS doesn't maintain them. By contributing to this fork, you agree that your contribution is available under its [LICENSE](./LICENSE) (MIT-0).
+
 Thank you for your interest in contributing to our project. Whether it's a bug report, new feature, correction, or additional
 documentation, we greatly value feedback and contributions from our community.
 
